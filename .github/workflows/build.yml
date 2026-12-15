@@ -18,15 +18,17 @@ jobs:
         with: {name: superior-windows, path: superior.exe}
   dsi:
     runs-on: ubuntu-latest
-    container: skylyrac/blocksds:slim-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -oq superior-v2.zip
       - shell: bash
         run: |
-          mkdir -p rom/source && cp core/* dsi/main.c rom/source/
-          cp /opt/wonderful/thirdparty/blocksds/core/sys/default_makefiles/rom_arm9/Makefile rom/
-          cd rom && make BLOCKSDS=/opt/wonderful/thirdparty/blocksds/core NAME=superior GAME_TITLE=SUPERIOR 2>&1 | tee ../dsi.log
+          {
+            set -ex
+            unzip -oq superior-v2.zip
+            mkdir -p rom/source
+            cp core/* dsi/main.c rom/source/
+            docker run --rm -v "$PWD/rom:/work" -w /work skylyrac/blocksds:slim-latest sh -c 'cp /opt/wonderful/thirdparty/blocksds/core/sys/default_makefiles/rom_arm9/Makefile . && make BLOCKSDS=/opt/wonderful/thirdparty/blocksds/core NAME=superior GAME_TITLE=SUPERIOR'
+          } 2>&1 | tee dsi.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: log-dsi, path: dsi.log}
