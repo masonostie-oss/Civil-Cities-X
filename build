@@ -1,0 +1,46 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq superior-v2.zip
+      - run: sudo apt-get update && sudo apt-get install -y mingw-w64
+      - shell: bash
+        run: x86_64-w64-mingw32-gcc -std=c99 -O2 -Wall core/game.c pc/main.c -o superior.exe -mwindows -static -lgdi32 2>&1 | tee windows.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: log-windows, path: windows.log}
+      - uses: actions/upload-artifact@v4
+        with: {name: superior-windows, path: superior.exe}
+  dsi:
+    runs-on: ubuntu-latest
+    container: skylyrac/blocksds:slim-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq superior-v2.zip
+      - shell: bash
+        run: |
+          mkdir -p rom/source && cp core/* dsi/main.c rom/source/
+          cp /opt/wonderful/thirdparty/blocksds/core/sys/default_makefiles/rom_arm9/Makefile rom/
+          cd rom && make BLOCKSDS=/opt/wonderful/thirdparty/blocksds/core NAME=superior GAME_TITLE=SUPERIOR 2>&1 | tee ../dsi.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: log-dsi, path: dsi.log}
+      - uses: actions/upload-artifact@v4
+        with: {name: superior-dsi, path: rom/*.nds}
+  release:
+    needs: [windows, dsi]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: out, merge-multiple: true}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in out/*.log; do echo "== $f"; tail -n 30 "$f"; done > notes.txt
+          gh release create build-${{ github.run_number }} $(ls out/*.exe out/*.nds 2>/dev/null) -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" -F notes.txt
