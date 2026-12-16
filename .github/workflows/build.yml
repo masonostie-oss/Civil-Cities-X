@@ -7,10 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -oq superior-v2.zip
+      - run: unzip -oq "$(ls superior-v*.zip | sort -V | tail -1)"
       - run: sudo apt-get update && sudo apt-get install -y mingw-w64
       - shell: bash
-        run: x86_64-w64-mingw32-gcc -std=c99 -O2 -Wall core/game.c pc/main.c -o superior.exe -mwindows -static -lgdi32 2>&1 | tee windows.log
+        run: x86_64-w64-mingw32-gcc -std=c99 -O2 -Wall core/game.c pc/main.c -o superior.exe -mwindows -static -lopengl32 -lglu32 -lgdi32 2>&1 | tee windows.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: log-windows, path: windows.log}
@@ -24,10 +24,9 @@ jobs:
         run: |
           {
             set -ex
-            unzip -oq superior-v2.zip
+            unzip -oq "$(ls superior-v*.zip | sort -V | tail -1)"
             mkdir -p rom/source
             cp core/* dsi/main.c rom/source/
-            sed -i 's/pmMainLoop()/1/' rom/source/main.c
             docker run --rm -v "$PWD/rom:/work" -w /work skylyrac/blocksds:slim-latest sh -c 'cp /opt/wonderful/thirdparty/blocksds/core/sys/default_makefiles/rom_arm9/Makefile . && make BLOCKSDS=/opt/wonderful/thirdparty/blocksds/core NAME=superior GAME_TITLE=SUPERIOR'
           } 2>&1 | tee dsi.log
       - uses: actions/upload-artifact@v4
